@@ -231,6 +231,12 @@ cnt, fsize, end = arcbuild.verify(arc)
 
 判据与 id 语义见 [file-formats.md](file-formats.md)「CG 显示的固有 id 对」与「`0xf0`：Steam 成就解锁调用」。
 
+### 14. 通用调用与显隐指令不可整类划入 `keep_steam`
+
+**表现**：接缝合并后，在共用句 `replace`/`insert` 块中出现两类演出副产物——① Steam 独有动画的初始化指令已被 `use_orig` 删去，却残留孤立的 `0x04 RunFile` 子脚本调用（如 `yozora_koro_130_ep1` 的 `FALLINGSTAR04_A`）以及 21 个槽位上的冗余 `0x04 LAYER_ORDER`；② 对话框显隐 `0x16` 紧邻原版 `0x64..0x65` 转场批次，将其划入 `keep_steam (NOPAIR)` 会使 `replace` 块丢失原版配对的 `16(0,0)` / `16(1,0)` 并将 Steam 侧的 `16(0,0)` 推至 `0x65` 之后或堆积 5–6 条，同时打断相邻 `GetMsgSkip` 机制组的对齐。
+
+**解决方案**：`script/seam/build_seam.py` 改由 `is_keep_steam(ins)` 按指令粒度判定——`0x04` 仅 `CG_ACHIEVEMENT` 保留，其余演出子脚本调用与 `0x16` 一律随演出走 `use_orig`（同步更新 `resource/present-ops.json` 与 `script/seam/verify_seam.py`）。
+
 ## 资源与文件格式缺陷总结
 
 | 类型 | 表现 | 错误码 | 修复方法 |
@@ -245,6 +251,7 @@ cnt, fsize, end = arcbuild.verify(arc)
 | 8. 图片级和谐（Steam 改绘保留下来的画面） | 运行正常，但性描写内容缺失 | 无错误码 | 图层帧池比对定位（`script/probe/framepool.py`），再按 1/7 两种方式还原 |
 | 9. CG 解锁位点被还原覆盖丢失 | 画廊条目永久锁、全 CG 成就不可达 | 无错误码 | 保留被替换 Steam 脚本的 `[0b A 01 0b B 01][04 CG_ACHIEVEMENT]`，闸：`script/checks/check_cg_unlock.py` |
 | 10. Steam 专属 opcode 被块级「取原版」整类删除 | 画廊/成就不可解锁，无报错 | 无错误码 | 脚本级补搬 `0b` 对与 `0xf0`（`preserve_cg_unlocks.py` / `preserve_achievements.py`），闸 `check_cg_unlock.py` |
+| 11. `0x04` / `0x16` 整类 `keep_steam` 致接缝副产物 | 残留孤立子脚本调用、对话框显隐错位或堆叠 | 无错误码 | `build_seam.py` 按指令粒度仅保留 `0x04 CG_ACHIEVEMENT`，`0x16` 与其余 `0x04` 随演出回原版 |
 
 ## 最佳实践
 

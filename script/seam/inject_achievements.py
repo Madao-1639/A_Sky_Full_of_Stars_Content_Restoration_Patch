@@ -42,8 +42,8 @@ def inject_one(data):
         raise SystemExit('该脚本含 0x06 Jump，本注入器未处理其偏移')
     pos_set = set(positions)
 
-    def new_off(old, ps):
-        return old + 16 * bisect.bisect_right(ps, old)
+    def new_off(old):
+        return old + 16 * bisect.bisect_right(positions, old)
 
     out = bytearray()
     for i in ins:

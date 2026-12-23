@@ -122,8 +122,8 @@ Steam 删减 H 场景时，把它前后的**邻居脚本**也一并改写成"没
 
 **判据只有一条：是否与演出相关**；逐 opcode 的演出归属以 [`resource/present-ops.json`](../resource/present-ops.json)（`use_orig` / `keep_steam`）为准：
 
-- 与演出相关 → 取**原版**（背景、图层透明度、立绘帧号、坐标、定时器秒数**整套**回原版，不做"原版画面 + Steam 参数"的混搭——这些参数常是 Steam 为配合它换掉的画面而**成组**调过的）
-- 与演出无关 → 取 **Steam**（不看它是 Steam 新增还是原版独有：跳过已读机制 `[0x1c GetMsgSkip, 0x01 Condition, 0x02 Jump2]`、`0x11 SetTimer` 的**编码形态**、`0x0b SetFlag`（承载画廊/成就 id）等。**同一条指令可按维度拆开**：`0x11 SetTimer` = 编码形态用 Steam、秒数取值用原版）
+- 与演出相关 → 取**原版**（背景、图层透明度、立绘帧号、坐标、定时器秒数、对话框显隐 `0x16`、以及非 `CG_ACHIEVEMENT` 的 `0x04 RunFile` 演出子脚本调用**整套**回原版，不做"原版画面 + Steam 参数"的混搭——这些参数常是 Steam 为配合它换掉的画面而**成组**调过的）
+- 与演出无关 → 取 **Steam**（不看它是 Steam 新增还是原版独有：跳过已读机制 `[0x1c GetMsgSkip, 0x01 Condition, 0x02 Jump2]`、`0x11 SetTimer` 的**编码形态**、`0x0b SetFlag`（承载画廊/成就 id）、以及 `0x04 CG_ACHIEVEMENT` 成就子调用等。**同一条指令可按维度/目标拆开**：`0x11 SetTimer` = 编码形态用 Steam、秒数取值用原版；`0x04 RunFile` = 仅 `CG_ACHIEVEMENT` 走 `keep_steam`，`LAYER_ORDER`/`FALLINGSTAR*` 等演出子脚本走 `use_orig`）
   - ⚠️ `0x0b SetFlag` 的 `keep_steam` 只保证 `insert`/`equal` 块取 Steam；`replace`/`delete` 块整块取原版时，**块内的 `0b` 对与 `04 CG_ACHIEVEMENT` 必须另行从 Steam 侧保留**（解锁位点，见上文「CG 显示的固有 id 对」）
 - **凡不确定的演出处理必须主动询问，不得私自决定**（已知易错：背景被换、图层透明度被调、立绘帧号被改）
 

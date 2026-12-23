@@ -49,19 +49,25 @@ ENDREC = 0xff
 
 # ---- 指令策略（resource/present-ops.json）----------------------------------
 POLICY, _OPS_BY_NAME, _OPS_RAW = ws2patch.load_present_ops()
-KEEP_STEAM = {op for op, pol in POLICY.items() if pol == 'keep_steam'}
+KEEP_STEAM = {op for op, pol in POLICY.items() if pol == 'keep_steam'} - {0x04}
 # 例外 1：`0xff` 虽标 keep_steam，但两侧操作数不同（原版 d5… / Steam 95…），应"只按 opcode
 # 配对"从而落成 equal 取 Steam 字节。
-# 例外 2：`0x04 RunFile` 是**调用**（LAYER_ORDER / CG_ACHIEVEMENT 注入），两侧的顺序与调用
-# 都要保：按 (opcode, 操作数) 正常配对（同键 → 取 Steam 字节，位置不动），两侧都有但不同则
-# 两条都发（一侧的成就注入、另一侧的 LAYER_ORDER 都不丢）。
+# 例外 2：`0x04 RunFile` 按目标拆分：仅 `CG_ACHIEVEMENT` 成就调用保留，其余子脚本调用
+# （`LAYER_ORDER`、`FALLINGSTAR*` 等）随演出回原版，避免 Steam 侧被删动画的孤立调用或
+# 冗余 `LAYER_ORDER` 残留到 `0x65` 之后。
 KEEP_PAIR = {ENDREC}
-PAIRABLE_KEEP = {0x04}
-NOPAIR = KEEP_STEAM - KEEP_PAIR - PAIRABLE_KEEP
+NOPAIR = KEEP_STEAM - KEEP_PAIR
 # `--pilot-compat`：复刻试点构建器的合并语义，用于 103e 的逐字节回归。
 SENT_COMPAT = {0x01, 0x02, 0x06, 0x1c}       # build_103e 里"只保留 Steam 侧"的机制类
 SEMI_COMPAT = {TIMER}
 WARNED = set()
+
+
+def is_keep_steam(ins):
+    """按指令粒度判定是否属于 keep_steam（`0x04` 仅 `CG_ACHIEVEMENT` 保留）。"""
+    if ins.opcode == 0x04:
+        return ws2patch.is_ach(ins)
+    return ins.opcode in KEEP_STEAM
 
 
 def policy(op):
@@ -149,16 +155,16 @@ def mkey(ins, side, compat=False):
 _jump_targets = ws2patch.jump_targets
 
 
-def _block_keep(S_seq, j1, j2, keep_emit, added):
+def _block_keep(S_seq, j1, j2, keep_fn, added):
     """block [j1,j2) 内应发出的 Steam 下标。
 
-    基础 = `keep_emit` 类。**再由跳转闭包补上被它们引用、却落在同一 block 内的指令**
+    基础 = `keep_fn` 命中的指令。**再由跳转闭包补上被它们引用、却落在同一 block 内的指令**
     （典型：Steam 新增的跳过已读机制 `[0x1c][0x01][0x1f][0x02][0x1f]` —— `0x01` 的
     a/b 指向那两条 `0x1f StopMusic`；`0x1f` 是 `use_orig`，原先被 merge 丢掉，导致机制组
     的跳转目标在新脚本里不存在、绝对偏移无法重定位）。只在**同一 block 内**补，保证
     Steam 侧相对顺序不变。
     """
-    keep = {k for k in range(j1, j2) if S_seq[k].opcode in keep_emit}
+    keep = {k for k in range(j1, j2) if keep_fn(S_seq[k])}
     if not keep:
         return keep
     by_off = {S_seq[k].offset: k for k in range(j1, j2)}
@@ -191,7 +197,7 @@ def merge(O_seq, S_seq, compat=False, added=None):
     """
     om = difflib.SequenceMatcher(None, [mkey(i, 'o', compat) for i in O_seq],
                                  [mkey(i, 's', compat) for i in S_seq], autojunk=False)
-    keep_emit = SENT_COMPAT if compat else KEEP_STEAM
+    keep_fn = (lambda ins: ins.opcode in SENT_COMPAT) if compat else is_keep_steam
     out = []
     for tag, i1, i2, j1, j2 in om.get_opcodes():
         if tag == 'equal':
@@ -204,9 +210,9 @@ def merge(O_seq, S_seq, compat=False, added=None):
                 continue                         # 两侧都有 → 用 Steam 版（Steam 胜出）
             out.append(('o', k))
         if compat or added is None:
-            sk = {k for k in range(j1, j2) if S_seq[k].opcode in keep_emit}
+            sk = {k for k in range(j1, j2) if keep_fn(S_seq[k])}
         else:
-            sk = _block_keep(S_seq, j1, j2, keep_emit, added)
+            sk = _block_keep(S_seq, j1, j2, keep_fn, added)
         for k in range(j1, j2):                  # replace / insert：keep_steam 类也发
             if k in sk:
                 out.append(('s', k))

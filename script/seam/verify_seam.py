@@ -77,12 +77,12 @@ def perf_pair(o_rec, n_rec, iso2bare):
     原版侧照常全比；新侧仅把"机制引用 **且** 原版没有"的那几条剔除（按内容比对，
     故规范形态下重定向到原版 StopMusic 的情形不受影响）。
     """
-    ex = {TEXT, NAME} | B.KEEP_STEAM
-    po = [key(i, iso2bare) for i in o_rec if i.opcode not in ex]
+    po = [key(i, iso2bare) for i in o_rec
+          if i.opcode not in (TEXT, NAME) and not B.is_keep_steam(i)]
     mt = mech_targets(n_rec)
     pn = []
     for i in n_rec:
-        if i.opcode in ex:
+        if i.opcode in (TEXT, NAME) or B.is_keep_steam(i):
             continue
         k = key(i, iso2bare)
         if i.offset in mt and k not in po:
@@ -92,8 +92,8 @@ def perf_pair(o_rec, n_rec, iso2bare):
 
 
 def perf(rec, iso2bare):
-    ex = {TEXT, NAME} | B.KEEP_STEAM
-    return [key(i, iso2bare) for i in rec if i.opcode not in ex]
+    return [key(i, iso2bare) for i in rec
+            if i.opcode not in (TEXT, NAME) and not B.is_keep_steam(i)]
 
 
 def find_spelling(ins_list, name_bytes):

@@ -2,7 +2,7 @@
 
 为 Steam 版[《A Sky Full of Stars 仰望夜空的星辰》](https://store.steampowered.com/app/745960/)还原被移除的剧情内容，同时完整保留 Steam 成就系统与官方中文本地化，还原文本使用 GPT-5.6-sol 翻译。
 
-本补丁仅供已购买正版游戏的用户使用，不包含任何游戏本体文件。
+> 本补丁仅供已购买正版游戏的用户使用，不包含任何游戏本体文件。
 
 ![Banner](https://shared.steamstatic.com/store_item_assets/steam/apps/745960/library_hero.jpg?t=1612501446)
 

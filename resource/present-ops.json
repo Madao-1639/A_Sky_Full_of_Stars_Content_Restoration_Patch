@@ -57,7 +57,7 @@
    "present": false,
    "confidence": "high",
    "policy": "keep_steam",
-   "evidence": "调用脚本（含 LAYER_ORDER / CG_ACHIEVEMENT）",
+   "evidence": "调用脚本，按目标拆分：仅 CG_ACHIEVEMENT 成就调用走 keep_steam；LAYER_ORDER / FALLINGSTAR* 等演出子脚本调用走 use_orig（见 script/seam/build_seam.py 的 is_keep_steam()）",
    "note": "",
    "counts": {
     "steam": 31302,
@@ -279,10 +279,10 @@
   {
    "opcode": "0x16",
    "name": "Unk16",
-   "present": false,
+   "present": true,
    "confidence": "high",
-   "policy": "keep_steam",
-   "evidence": "本轮 Unk 调查：图层块起始/对话框层显隐，与演出无关；试点实证保留",
+   "policy": "use_orig",
+   "evidence": "对话框层显隐，严格环绕转场批次 0x64..0x65；随演出取原版，防止 replace 块将其错位推至 0x65 后或丢失 16(1,0)",
    "note": "",
    "counts": {
     "steam": 9319,
