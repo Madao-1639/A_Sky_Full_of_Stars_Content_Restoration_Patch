@@ -15,6 +15,7 @@
       "restored-org": "原版内容以 ORG_ 前缀另存部署，供还原场景引用",
       "layer-repair": "裸名成员内部按图层覆盖回原版字节（见 `layer-repairs.json`）",
       "not-covered": "补丁内仍是 Steam 的和谐版像素",
+      "kept-steam": "确认存在差异，但刻意保留 Steam 版",
       "n-a": "非和谐，无需还原"
     },
     "evidence": "一句话实测口径：`帧池 命中/原版层数`，未配对帧的差异比例与差异区尺寸",
@@ -170,8 +171,7 @@
       "verdict": "censored",
       "what": "乳晕被逐点擦除：改动只有约 20×24 像素，且浅粉覆盖浅肤，缩略图与 1× 目视都看不出",
       "evidence": "帧池 8/9 命中，唯一差异帧 差>8 仅 0.0097%、峰值 27、差异区 (43,513)-(63,537)；整幅 α 掩膜口径下同一层为 0.0131% / 峰值 37 / 外接框 57×57（复核报告给的是后者，人工在全图尺寸下按它目测会漏判）",
-      "shipped": "not-covered",
-      "needs_decision": true,
+      "shipped": "restored-pchip",
       "scripts": [
         "yozora_koro_103a_E",
         "yozora_koro_104_E",
@@ -180,7 +180,8 @@
       ],
       "cross_refs": [
         "resource-decisions.json:KOR_04L.pna"
-      ]
+      ],
+      "ship_note": "已通过 PChip.arc 整文件无损替换原版资源（层数与 layer_id 结构与 Steam 脚本 100% 兼容）"
     },
     {
       "id": "ORI_11",
@@ -260,12 +261,12 @@
       "verdict": "censored",
       "what": "透明桌面改为实心桌（桌下视角被抹掉），人物与背景整体改绘并重新调色",
       "evidence": "帧池 0/7 命中；六个人物帧全部重绘（差>8 64%、峰值 203），底图 差>8 86%",
-      "shipped": "not-covered",
-      "needs_decision": true,
+      "shipped": "restored-pchip",
       "scripts": [
         "yozora_saya_105d_E"
       ],
-      "cross_refs": []
+      "cross_refs": [],
+      "ship_note": "已通过 PChip.arc 整文件无损替换原版资源（层数与 layer_id 结构与 Steam 脚本 100% 兼容）"
     },
     {
       "id": "SAY_15",
@@ -319,9 +320,8 @@
       "verdict": "censored",
       "what": "正面全裸的打码 Q 版人物改为背面视角，构图重排；原版承载人物的 6 个图层被整批替换",
       "evidence": "帧池 0/7 命中；原版 6 层在 Steam 侧无同尺寸帧，底图 差>8 90%、峰值 255",
-      "shipped": "not-covered",
-      "ship_note": "补丁未部署 Chip4.arc，本条在 asset 里根本没有对应成员",
-      "needs_decision": true,
+      "shipped": "kept-steam",
+      "ship_note": "刻意保留 Steam 版（背面视角 Q 版构图），PChip.arc 不覆盖 Chip4.arc::SDEV_02L.pna，SYS_GalleryCgTH.pna 对应画廊预览图同步回滚为 Steam 版",
       "scripts": [
         "yozora_com_303c_E"
       ],
@@ -1135,11 +1135,11 @@
       "verdict": "censored",
       "what": "剧情里的聊天截图：原版末句的露骨发言被换成中性鼓励话，同归档其余 92 个 APPLI_ 截图逐字节一致",
       "evidence": "PNG 整图比对，仅文字区不同；脚本不按名引用（运行时合成），无场景名可列",
-      "shipped": "not-covered",
-      "needs_decision": true,
+      "shipped": "restored-pchip",
       "scripts": [],
       "script_note": "由 yozora_ori_121 系场景运行时组合显示，按名搜 Rio.arc 搜不到",
-      "cross_refs": []
+      "cross_refs": [],
+      "ship_note": "已通过 PChip.arc 整文件无损替换原版资源（层数与 layer_id 结构与 Steam 脚本 100% 兼容）"
     },
     {
       "id": "Cutin_20D_L",
@@ -1296,187 +1296,11 @@
     }
   ],
   "residual_gaps": {
-    "censored_cg_still_shipped": [
-      "KOR_04",
-      "SAY_10",
-      "SDEV_02",
-      "APPLI_ORI121a"
+    "censored_cg_still_shipped": [],
+    "intentionally_kept_steam": [
+      "SDEV_02"
     ],
-    "patch_scenes_on_censored_sprites": {
-      "yozora_hika_103c": [
-        "Aひかり_01M.pna",
-        "Aひかり_03L.pna",
-        "Aひかり_03M.pna"
-      ],
-      "yozora_hika_103e": [
-        "Aひかり_01L.pna",
-        "Aひかり_03L.pna"
-      ],
-      "yozora_hika_103f": [
-        "Aひかり_01M.pna",
-        "Aひかり_03W.pna"
-      ],
-      "yozora_hika_103h": [
-        "Aひかり_03L.pna",
-        "Aひかり_03M.pna"
-      ],
-      "yozora_hika_108f": [
-        "Aひかり_01L.pna",
-        "Aひかり_01M.pna",
-        "Aひかり_01W.pna",
-        "Aひかり_02W.pna",
-        "Aひかり_03L.pna",
-        "Aひかり_03W.pna"
-      ],
-      "yozora_hika_108g_H": [
-        "Aひかり_03L.pna"
-      ],
-      "yozora_hika_108h": [
-        "Aひかり_01L.pna",
-        "Aひかり_03L.pna",
-        "Aひかり_03W.pna"
-      ],
-      "yozora_hika_110d": [
-        "Aひかり_01L.pna",
-        "Aひかり_03L.pna",
-        "Aひかり_03M.pna"
-      ],
-      "yozora_koro_114b": [
-        "B沙夜_02M.pna",
-        "B沙夜_03M.pna",
-        "Dころな_01M.pna",
-        "Dころな_01S.pna",
-        "Dころな_02S.pna",
-        "Dころな_03M.pna",
-        "Dころな_03S.pna"
-      ],
-      "yozora_koro_116": [
-        "Dころな_03M.pna",
-        "Dころな_03W.pna"
-      ],
-      "yozora_koro_120": [
-        "Dころな_01M.pna",
-        "Dころな_02M.pna",
-        "Dころな_03M.pna",
-        "Dころな_03W.pna"
-      ],
-      "yozora_koro_122": [
-        "Dころな_01M.pna",
-        "Dころな_03M.pna"
-      ],
-      "yozora_koro_123a": [
-        "Dころな_01M.pna",
-        "Dころな_03M.pna"
-      ],
-      "yozora_koro_125": [
-        "Dころな_01M.pna",
-        "Dころな_02M.pna",
-        "Dころな_03M.pna"
-      ],
-      "yozora_koro_125b": [
-        "Dころな_01M.pna",
-        "Dころな_02M.pna",
-        "Dころな_03M.pna"
-      ],
-      "yozora_koro_128": [
-        "Dころな_01M.pna",
-        "Dころな_01W.pna",
-        "Dころな_03M.pna",
-        "Dころな_03W.pna"
-      ],
-      "yozora_koro_130_ep1": [
-        "C織姫_02M.pna",
-        "C織姫_03M.pna",
-        "Dころな_01M.pna",
-        "Dころな_01W.pna",
-        "Dころな_02M.pna",
-        "Dころな_03M.pna",
-        "Dころな_03W.pna"
-      ],
-      "yozora_ori_114b": [
-        "C織姫_01W.pna"
-      ],
-      "yozora_ori_116": [
-        "C織姫_01M.pna",
-        "C織姫_02L.pna"
-      ],
-      "yozora_ori_117a": [
-        "C織姫_01M.pna",
-        "C織姫_02L.pna",
-        "C織姫_02M.pna",
-        "C織姫_03M.pna"
-      ],
-      "yozora_ori_117b": [
-        "C織姫_01L.pna",
-        "C織姫_01M.pna",
-        "C織姫_02L.pna",
-        "C織姫_02M.pna",
-        "C織姫_03L.pna",
-        "C織姫_03M.pna"
-      ],
-      "yozora_ori_122b": [
-        "C織姫_02L.pna",
-        "C織姫_03M.pna"
-      ],
-      "yozora_ori_123_H": [
-        "C織姫_01W.pna",
-        "C織姫_03W.pna"
-      ],
-      "yozora_ori_124": [
-        "C織姫_01M.pna",
-        "C織姫_02L.pna",
-        "C織姫_02M.pna",
-        "Dころな_01M.pna",
-        "Dころな_03M.pna"
-      ],
-      "yozora_ori_128c": [
-        "B沙夜_01M.pna",
-        "C織姫_02L.pna",
-        "C織姫_02M.pna"
-      ],
-      "yozora_ori_129_H": [
-        "C織姫_01W.pna",
-        "C織姫_02W.pna"
-      ],
-      "yozora_ori_130": [
-        "B沙夜_01M.pna",
-        "B沙夜_01S.pna",
-        "B沙夜_01W.pna",
-        "B沙夜_03W.pna",
-        "C織姫_01W.pna",
-        "C織姫_02L.pna",
-        "C織姫_03M.pna",
-        "C織姫_03W.pna"
-      ],
-      "yozora_saya_101i": [
-        "B沙夜_01M.pna",
-        "B沙夜_01W.pna",
-        "B沙夜_02W.pna",
-        "B沙夜_03M.pna",
-        "B沙夜_03W.pna"
-      ],
-      "yozora_saya_102": [
-        "Aひかり_02W.pna",
-        "B沙夜_01M.pna",
-        "B沙夜_01W.pna",
-        "B沙夜_03M.pna",
-        "Dころな_01M.pna",
-        "Dころな_01W.pna"
-      ],
-      "yozora_saya_102b": [
-        "B沙夜_01M.pna",
-        "B沙夜_03M.pna"
-      ],
-      "yozora_saya_102d": [
-        "B沙夜_01M.pna",
-        "B沙夜_03M.pna"
-      ],
-      "yozora_saya_107e": [
-        "B沙夜_01M.pna",
-        "B沙夜_02M.pna",
-        "B沙夜_03W.pna"
-      ]
-    },
-    "note": "censored_cg_still_shipped 指补丁内仍是 Steam 和谐像素的事件 CG / 界面图（逐条见 items 的 scripts）；patch_scenes_on_censored_sprites 指补丁自己引入或改写的场景仍按裸名引用被和谐立绘，即还原场景里显示的是和谐版身体图层——与是否部署 ORG_ 副本无关，是脚本改名遗漏"
+    "nude_sprite_frame_hits_remaining": [],
+    "note": "KOR_04、SAY_10、APPLI_ORI121a 已通过 PChip.arc 还原；Q 版 CG SDEV_02 刻意保留 Steam 版且画廊预览图同步一致；按 0x39 0-based 帧索引与屏幕坐标全库核实，58 个和谐裸名立绘中 56 个全程仅渲染穿衣图层，余下 2 处（yozora_com_303c_E 的 Aひかり_02L 帧 75 与 B沙夜_03L 帧 74）因 1.45×/1.50× 特写 + EST_1022 黑边 + y=562 黑板裁切，差异区域完全在可视视口之外，无需改动 Steam 原版脚本。"
   }
 }

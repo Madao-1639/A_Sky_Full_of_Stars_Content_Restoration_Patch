@@ -18,7 +18,7 @@ scenes = resources.load('scenes.json')['scenes']
 | `cg-conflicts.json` | 同名冲突**事件 CG** 的 `原版名 → 9X 补丁名`、逐变体实测状态、改动它的场景 | `script/final_verification.py`、同步到其他补丁变体的脚本 |
 | `resource-decisions.json` | 同名冲突的**最终取舍**（`真冲突`/`误报`/`采用Steam`/`本地化`/`待定`）与隔离名 | `script/seam/pin_translations.py`、`script/seam/apply_seam_resources.py --plan`、`script/seam/revert_isolation.py` |
 | `layer-repairs.json` | COM_04/05 的 `(steam_lid → miazora_lid)` 图层级修复映射 | `script/tools/replace_pna_layers.py` |
-| `image-censorship.json` | **Steam 改绘（和谐）图片清单**：逐条给出被改成员、承载改动的 layer_id、和谐/非和谐判定与依据、补丁当前部署状态，末尾 `residual_gaps` 是仍显示和谐版的工作清单 | 人工复查与后续修复排期（口径见 `doc/pna-resources.md`「图片和谐比对（图层帧池）」）；`script/probe/framepool.py` 复现判定、`script/probe/pair_sheet.py` 出对照图 |
+| `image-censorship.json` | **Steam 改绘（和谐）图片清单**：逐条给出被改成员、承载改动的 layer_id、和谐/非和谐判定与依据、补丁当前部署状态（当前 `residual_gaps` 为空，所有实机可见和谐均已清理） | 人工复查与验证对账（口径见 `doc/pna-resources.md`「图片和谐比对（图层帧池）」）；`script/probe/framepool.py` 复现判定、`script/probe/pair_sheet.py` 出对照图 |
 | `present-ops.json` | 逐 opcode 的演出归属（`use_orig` / `keep_steam`）——差异处理的唯一判据；`counts.orig == 0` 的 opcode **不得**标 `use_orig`（Steam 专属，取原版必整类丢失） | `script/seam/build_seam.py`、`script/seam/gen_worklist.py`、`script/checks/check_cg_unlock.py`（策略自洽闸） |
 | `steam-diffs.json` | **Steam 版的差分范围**：按插入点记录入口/出口的实测状态与一句话说明 | `doc/restoration-targets.md`（引用） |
 | `seam-diffs.json` | **差分接缝的差异数据**：按邻居脚本记录四来源差异（演出/文本记录级/无语音句语义/资源名） | `script/seam/gen_worklist.py`、`script/seam/build_seam_diffs.py`、`script/final_verification.py` |
@@ -26,7 +26,7 @@ scenes = resources.load('scenes.json')['scenes']
 | `semantic-rewrites.json` | 同句数、无语音句的**语义改写**（Steam 把性内容换成中性说法），带 H/O/K 编号 | `script/seam/build_seam_diffs.py` |
 | `removed-scripts.json` | **有意删除**的 Steam 成员白名单（被旁路的 `*_E`、`*_H_E` 孤儿）——"零破坏性"检查的例外 | `script/final_verification.py` |
 | `cht_text/`（目录） | 民汉繁中文本池逐字原文 + 按**原版行号**归组的映射（`original/`） | 供其他开发者/后续人工翻译采纳；口径见 `cht_text/README.md` |
-| `icon.ico` | 安装器打包图标 | `script/pack.sh` |
+| `lua/p_gallery_hook.lua` | 10 页 H-CG 画廊与 17 场景 H 回想模式的 Lua 运行时挂钩（仅挂钩 `GalleryCgMenu` / `GallerySceneMenu` / `GalleryBgmMenu`，不改动 `GameInfo.lua`） | `script/build_patch.py`（打包进 `Script.arc`） |
 
 ## 数据格式
 

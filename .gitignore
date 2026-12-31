@@ -6,8 +6,7 @@ backup/
 *.backup*
 *.before_*
 
-payload/*
-!payload/metadata.json
+payload/
 releases
 build
 *.spec
@@ -15,5 +14,5 @@ build
 *.local.*
 .mcp.json
 
-# 补丁产物（约 6 GB）不入库：构建源改为本地完整文件，release 见 releases/
+# 独立外挂归档交付源（约 1.8 GB）不入库，发布件见 releases/
 asset/

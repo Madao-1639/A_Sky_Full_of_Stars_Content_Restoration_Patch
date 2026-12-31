@@ -100,40 +100,39 @@ if script.endswith('_H.ws2'):
 
 ---
 
-## 4.3 通用 Payload 生成器 ✓
+## 4.3 独立外挂归档与 Lua 路由 ✓
 
 ### 功能说明
 
-自动计算 `asset/` 相对于 `backup/` 的增量，生成安装器所需的 payload。
+将补丁新增与覆盖的 CG、立绘、语音资源独立封装为 `PChip.arc`、`PGraphic.arc`、`PVoice.arc`，通过 `Script.arc` 中由 `LegacyGame.inc` 挂载的 `p_arc_routes.lua` 按需拦截并路由至外挂归档，其余请求透传 Steam 原版 `ArcFileName.lua`，彻底避免覆盖 Steam 原版 4.3 GB 大资源包。
 
 ### 路径约定
 
-| 目录 | 用途 |
+| 路径 | 用途 |
 |------|------|
-| `asset/` | 封装好的游戏文件（打补丁后的完整版本） |
-| `backup/` | Steam 原版基线（用于计算增量，不可改动） |
-| `tool/pack/payload/` | 输出增量 payload |
+| `asset/` | 7 个独立交付文件（`PChip.arc` / `PGraphic.arc` / `PVoice.arc` / `Script.arc` / `Rio.arc` / `zh-CN/Rio.arc` / `zh-CN/SysGraphic.arc`） |
+| `backup/` | Steam 原版只读基线（用于对比与校验，不可改动） |
+| `resource/lua/p_gallery_hook.lua` | 10 页 H-CG 画廊与 17 场景回想的明文 Lua 挂钩源码 |
+| `releases/` | 纯解压发布目录与压缩包输出位置 |
 
 ### 工作流程
 
 ```bash
-# 1. 更新 asset（复制打好补丁的最新归档文件）
-cp <打补丁后的 Rio.arc> asset/
+# 1. 重建 asset/Script.arc 并执行 Lua 5.3 路由回归与交付件校验
+python script/build_patch.py
 
-# 2. 生成 payload
-python tool/pack/generate_payload.py
+# 2. 全量验收
+python script/final_verification.py
 
-# 3. 打包安装器
-bash tool/pack/pack.sh
+# 3. 组装并打包纯解压发布包
+bash script/pack.sh
 ```
 
-### 生成规则
+### 关键设计要点
 
-- **Rio.arc**：全量复制（脚本归档通常全量替换）
-- **其他归档**：增量模式
-  - 新增的成员 → 包含在 payload
-  - 修改的成员 → 包含在 payload
-  - 未变的成员 → 不包含（节省空间）
+- **零破坏原版大包**：Steam 原版 `Chip*.arc`、`Graphic.arc`、`Voice*.arc` 保持原样，卸载仅需删掉 3 个 `P*.arc` 并验证 Steam 完整性。
+- **Shift-JIS 路由键安全**：路由表生成与运行时查询均使用按字节仅转小写 ASCII 的归一化函数（避开 Shift-JIS 汉字第二字节落入 `0x41..0x5A` 被 `string.lower()` 篡改的问题，见 `doc/lessons-learned.md`）。
+- **保持原版 `GameInfo.lua` 完整**：画廊/回想扩展与外挂路由全部以增量挂钩挂载在 `LegacyGame.inc` 中，不修改原版 `GameInfo.lua`、`ArcFileName.lua`、`menu_gallery.lua`。
 
 ---
 
@@ -174,16 +173,16 @@ Steam 删除 H 场景时，不仅删了 H 场景 CG（PNA）与语音，还删�
 
 ### 修复
 
-从 Miazora 提取 9 个 Steam 缺失资源，按**裸名**补入 Steam 对应归档：
+从 Miazora 提取 9 个 Steam 缺失资源，按**裸名**收录至独立外挂归档（原属 `Chip*.arc` 的静帧/背景归入 `PChip.arc`，原属 `Graphic.arc` 的遮罩归入 `PGraphic.arc`）：
 
-| 资源 | 补入 arc | 大小 | 修复的卡死/隐患 |
+| 资源 | 原属归档 → 现外挂归档 | 大小 | 修复的卡死/隐患 |
 | :--- | :--- | :--- | :--- |
-| `EST_1033.png` | Chip2.arc | 6.9KB | saya 102c_H 卡死主因 |
-| `EST_1069/1071/1077.png` | Chip2.arc | 36KB | koro 115/121/126/131_H 同类卡死 |
-| `BG_04N_X1/X2.png` | Chip1.arc | 5.3MB | hika 108g_H 同类卡死 |
-| `BG_04N_L.png` | Chip1A.arc | 3.4MB | hika 108g_H 同类卡死 |
-| `EFMSK_59.png` | Graphic.arc | 935KB | saya 102c_H 遮罩瑕疵 |
-| `EFMSK_40.png` | Graphic.arc | 648KB | hika 108g_H 遮罩瑕疵 |
+| `EST_1033.png` | Chip2.arc → `PChip.arc` | 6.9KB | saya 102c_H 卡死主因 |
+| `EST_1069/1071/1077.png` | Chip2.arc → `PChip.arc` | 36KB | koro 115/121/126/131_H 同类卡死 |
+| `BG_04N_X1/X2.png` | Chip1.arc → `PChip.arc` | 5.3MB | hika 108g_H 同类卡死 |
+| `BG_04N_L.png` | Chip1A.arc → `PChip.arc` | 3.4MB | hika 108g_H 同类卡死 |
+| `EFMSK_59.png` | Graphic.arc → `PGraphic.arc` | 935KB | saya 102c_H 遮罩瑕疵 |
+| `EFMSK_40.png` | Graphic.arc → `PGraphic.arc` | 648KB | hika 108g_H 遮罩瑕疵 |
 
 ### 验证
 

@@ -444,10 +444,10 @@
   "note": "帧池比对：表盘/界面文字本地化改写，Steam 另发了 _sc 变体（判定与站点见 `image-censorship.json` 条目 Cutin_98B_01A）"
  },
  "KOR_04L.pna": {
-  "verdict": "待定",
+  "verdict": "真冲突",
   "isolation_name": null,
   "archive": "Chip3A.arc",
-  "note": "帧池比对确认 Steam 改绘了画面内容，且该资源的图层整份都会显示 → 需裁定是否补隔离副本并改写仍按裸名引用它的场景（判定与站点见 `image-censorship.json` 条目 KOR_04）"
+  "note": "已通过 PChip.arc 无损路由替换为原版资源（判定与站点见 `image-censorship.json` 条目 KOR_04）"
  },
  "_comment": "本表为权威记录、不可再生成；直接编辑即可。逐条只裁定「同名资源要不要保留原版那一份（隔离副本）」：真冲突=保留并部署隔离名，误报=直接用 Steam 裸名，采用Steam/本地化=按裁定维持 Steam 侧，待定=需人工裁定。Steam 改绘画面内容（图片级和谐）的判定、证据与引用站点统一记在 `image-censorship.json`，本表不重复其结论，只在 note 指回条目。"
 }

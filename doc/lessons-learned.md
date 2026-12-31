@@ -237,6 +237,24 @@ cnt, fsize, end = arcbuild.verify(arc)
 
 **解决方案**：`script/seam/build_seam.py` 改由 `is_keep_steam(ins)` 按指令粒度判定——`0x04` 仅 `CG_ACHIEVEMENT` 保留，其余演出子脚本调用与 `0x16` 一律随演出走 `use_orig`（同步更新 `resource/present-ops.json` 与 `script/seam/verify_seam.py`）。
 
+### 15. `0x35 PlayMovie` 为语言分支本地化影片，不可归入 `use_orig`
+
+**表现**：`yozora_ori_130.ws2` 与 `yozora_koro_132_ep2.ws2` 在接缝重建时，原版 `0x35 PlayMovie` 播放 `ED.DAT`，而 Steam 版由 `getLanguageParam` + 两条 `0x01 Condition` 按语言选择 `ED_EN.DAT` / `ED_SC.DAT`。将 `0x35` 标为 `use_orig` 导致重建脚本删除两条 Steam 影片指令、塞入 Steam 目录中根本不存在的 `ED.DAT`，并留下两个空 `Condition` 壳子且将 `0xf0(a=3)` 挤到脚本末尾。
+
+**解决方案**：`resource/present-ops.json` 将 `0x35 PlayMovie` 改为 `keep_steam`；修复两处 ED 影片指令流与 `0xf0(a=3)` 位置，并在 `script/final_verification.py`【检查 8】加入全库 `0x35` 影片目标存在性硬校验。
+
+### 16. Shift-JIS 日文资源名在 Lua 路由表中的小写化陷阱
+
+**表现**：`PGraphic.arc` 中的日文立绘名（如 `ORG_C織姫_01L.pna`）在 Shift-JIS 编码下，`織`（`0x90 0x44`）与 `姫`（`0x95 0x50`）的第二字节恰好落在 ASCII 大写字母 `0x41..0x5A` 区间（`'D'`、`'P'`）。在 Lua C locale 下直接对 Shift-JIS 字符串调用 `string.lower()` 会篡改汉字第二字节，若路由表键的编码或大小写归一化方式与运行时不一致，会导致立绘路由漏判。
+
+**解决方案**：`script/build_patch.py` 生成 `p_arc_routes.lua` 时，对含非 ASCII 的资源名同时注册 UTF-8 与 Shift-JIS（含 SJIS-safe 小写与 raw `string.lower` 两种字节形态）的全名与去扩展名 stem，并通过 `luatex --luaonly` 执行覆盖 `ORG_C織姫_01L.PNA` 两种编码的回归测试。
+
+### 17. 接缝重建清空 `GetMsgSkip` 真分支导致快进跳过 `0x1f StopBGM`
+
+**表现**：来露娜线片尾 `yozora_koro_132_ep2.ws2` 快进进入 ED 时旧 BGM 未停止。反汇编核查发现：Steam 版在停止 BGM 时采用 `[0x1c GetMsgSkip, 0x01(var999==1), 0x1f(bgm01, 0.0), 0x02, 0x1f(bgm01, fade)]` 双分支（快进瞬间停，正常播淡出）；接缝重建时因 `0x1f` 归 `use_orig` 而原版无此快进分支，导致 Steam 的 `0x1f(bgm01, 0.0)` 被删空、留下 `[0x1c GetMsgSkip, 0x01, 0x02, 0x1f(bgm01, fade)]` 空真分支——快进时直接跳过 `0x1f`。全库 32 个接缝脚本共有 86 处同类空真分支（全部针对 `0x1f`）。
+
+**解决方案**：在全部 32 个接缝脚本的 86 处 `GetMsgSkip` 真分支补回 `0x1f(chan, 0.0)` 并重定位全部跳转偏移，同时在 `script/final_verification.py`【检查 8】固化全库零空 `GetMsgSkip` 真分支回归门禁。
+
 ## 资源与文件格式缺陷总结
 
 | 类型 | 表现 | 错误码 | 修复方法 |
@@ -252,6 +270,8 @@ cnt, fsize, end = arcbuild.verify(arc)
 | 9. CG 解锁位点被还原覆盖丢失 | 画廊条目永久锁、全 CG 成就不可达 | 无错误码 | 保留被替换 Steam 脚本的 `[0b A 01 0b B 01][04 CG_ACHIEVEMENT]`，闸：`script/checks/check_cg_unlock.py` |
 | 10. Steam 专属 opcode 被块级「取原版」整类删除 | 画廊/成就不可解锁，无报错 | 无错误码 | 脚本级补搬 `0b` 对与 `0xf0`（`preserve_cg_unlocks.py` / `preserve_achievements.py`），闸 `check_cg_unlock.py` |
 | 11. `0x04` / `0x16` 整类 `keep_steam` 致接缝副产物 | 残留孤立子脚本调用、对话框显隐错位或堆叠 | 无错误码 | `build_seam.py` 按指令粒度仅保留 `0x04 CG_ACHIEVEMENT`，`0x16` 与其余 `0x04` 随演出回原版 |
+| 12. `0x35 PlayMovie` 归 `use_orig` 破坏 Steam ED 分支 | 织姬/来露娜线播 `ED.DAT` 缺失 | 无错误码 | `0x35` 改为 `keep_steam`，还原 Steam 语言分支并在 `final_verification.py` 校验全部影片目标 |
+| 13. 接缝清空 `GetMsgSkip` 真分支跳过 `0x1f StopBGM` | 快进切场或进 ED 时旧 BGM 不停止 | 无错误码 | 补回 32 个接缝脚本 86 处 `0x1f(chan, 0.0)` 真分支并在 `final_verification.py` 固化门禁 |
 
 ## 最佳实践
 
@@ -302,9 +322,9 @@ cnt, fsize, end = arcbuild.verify(arc)
    - 这是"资源存在但内容错配"，PNAP 结构合法、layer_id 不越界，所以引擎不报错，
      纯粹是内容对不上脚本预期
 
-6. **安装器哈希校验失败**：
+6. **归档规范化与哈希校验失败**：
    - 源 Arc 文件可能存在 null padding（位于表末和数据段之间）
    - 运行 `arcbuild.verify(path)` 检测是否有 padding；若拒绝异常则必须规范化
    - 规范化命令：`arcbuild.normalize_arc_padding(path)`
-   - 规范化后重新运行 `generate_payload.py` 生成 `payload/METADATA.json`（安装器校验依据的 checksum 就来自这里），安装器校验应该通过
+   - 规范化后重新运行 `python script/build_patch.py` 与 `python script/final_verification.py` 复验
    - **症状区分**：如果重复读写同一文件产生不同 SHA256，肯定是 padding 问题

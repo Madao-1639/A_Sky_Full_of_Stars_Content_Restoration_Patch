@@ -57,22 +57,21 @@
 
 **脚本存放规则**：
 - **长期复用的工具**：放入 `tool/`（如 arcbuild.py、ws2.py）
-- **项目流程脚本**：放入 `script/`（如 generate_payload.py、final_verification.py）
+- **项目流程脚本**：放入 `script/`（如 `build_patch.py`、`final_verification.py`、`pack.sh`）
 - **可复用资源与映射表**：放入 `resource/`（JSON，清单与字段说明见 `resource/README.md`）
 - **一次性/临时脚本**：放入 `tmp/`（任务结束后删除）
 
 ### 3. 测试与发布流程
 
+**交付形态**：`asset/` 直接保存 7 个独立外挂交付文件（`PChip.arc` / `PGraphic.arc` / `PVoice.arc` + `Script.arc` + `Rio.arc` + `zh-CN/Rio.arc` + `zh-CN/SysGraphic.arc`），不覆盖 Steam 原版 4.3 GB 大包，无需安装器。
+
 **测试阶段**：
-- 只关注 `asset/` 目录下的文件
-- 测试时直接将 `asset/` 下的文件覆盖到游戏目录
-- **无需关心 `payload/` 中的增量内容**（payload 是给用户用的）
+- 运行 `python script/build_patch.py` 重建 `asset/Script.arc` 并执行 Lua 5.3 路由回归与交付件校验
+- 将 `asset/` 下的 7 个交付文件直接覆盖到游戏根目录即可测试
 
 **发布阶段**：
-- 从 `asset/` 生成增量补丁到 `payload/`
-- 制作安装器打包 `payload/` 内容
-
-**原则**：开发和测试使用完整文件（asset/），发布时才制作增量包（payload/）
+- 运行 `python script/final_verification.py` 全量验收
+- 运行 `bash script/pack.sh --no-zip` 组装未压缩发布目录，或 `bash script/pack.sh` 打包发布 zip 到 `releases/`
 
 ### 4. 库和脚本组织
 
@@ -95,8 +94,8 @@ tool/
 脚本通过 `from tool import arcbuild, ws2` 等方式导入，所有脚本使用相对于项目根的路径。从项目根执行：
 
 ```bash
-python script/generate_payload.py    # 生成增量补丁到 payload/
-bash script/pack.sh                  # 打包 exe 到 releases/
+python script/build_patch.py         # 重建 asset/Script.arc 并校验全部 7 个交付文件（含 Lua 5.3 回归）
+bash script/pack.sh --no-zip         # 组装未压缩发布目录到 releases/（去掉 --no-zip 同时打包 zip）
 python script/final_verification.py  # 全量验证
 ```
 
@@ -191,7 +190,7 @@ if pattern in decoded:
 **Arc 文件规范化检查**：
 - `arcbuild.verify()` 会检测表末尾的 null padding 并拒绝
 - 若发现 padding，运行 `arcbuild.normalize_arc_padding(path)` 清理
-- 规范化后哈希稳定，安装器校验通过
+- 规范化后哈希稳定，全量验收通过
 - 详见 `doc/lessons-learned.md` 第 8 节
 
 ### 7. 备份策略
@@ -216,7 +215,7 @@ if pattern in decoded:
 ### 9. 性能要求
 
 - 不添加冗余资源、脚本
-- 生成的 payload 尽可能小（增量模式）
+- 独立外挂归档只纳入剧情与画廊实际引用的资源，避免冗余体积
 
 ### 10. 安全要求
 

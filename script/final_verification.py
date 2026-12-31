@@ -26,19 +26,31 @@ CHAIN = resources.load('call-chain.json')
 ABSENT_BOTH = {(n or '').rsplit('.', 1)[0].upper()
                for n in resources.load('seam-diffs.json').get('absent_both', [])}
 
-# 加载所有归档（asset/ 优先；asset/ 未分发者回退 backup/——那是游戏自带的原档，
-# 补丁不删游戏文件，运行时可从游戏目录解析，故引用安全、零新增）
+# 加载归档：Rio.arc 来自 asset/；基础资源先读 backup/，再叠加 asset/PChip.arc 与 asset/PGraphic.arc
+# （与游戏运行时的 Script.arc 路由语义完全一致，优先命中外挂独立归档）
 archives = {}
 ARCH_BASE = {}
-for arc in ['Rio.arc', 'Chip1.arc', 'Chip1A.arc', 'Chip2.arc', 'Chip3.arc',
+for arc in ['Rio.arc']:
+    p = ASSET / arc
+    if p.exists():
+        archives[arc] = {n.decode('utf-16-le').upper(): (n.decode('utf-16-le'), d)
+                         for n, d in arcbuild.read_raw(p)}
+        ARCH_BASE[arc] = ASSET.name
+
+for arc in ['PChip.arc', 'PGraphic.arc']:
+    p = ASSET / arc
+    if p.exists():
+        archives[arc] = {n.decode('utf-16-le').upper(): (n.decode('utf-16-le'), d)
+                         for n, d in arcbuild.read_raw(p)}
+        ARCH_BASE[arc] = ASSET.name
+
+for arc in ['Chip1.arc', 'Chip1A.arc', 'Chip2.arc', 'Chip3.arc',
             'Chip3A.arc', 'Chip3B.arc', 'Chip4.arc', 'Graphic.arc']:
-    for base in (ASSET, BACKUP):
-        p = base / arc
-        if p.exists():
-            archives[arc] = {n.decode('utf-16-le').upper(): (n.decode('utf-16-le'), d)
-                             for n, d in arcbuild.read_raw(p)}
-            ARCH_BASE[arc] = base.name
-            break
+    p = BACKUP / arc
+    if p.exists():
+        archives[arc] = {n.decode('utf-16-le').upper(): (n.decode('utf-16-le'), d)
+                         for n, d in arcbuild.read_raw(p)}
+        ARCH_BASE[arc] = BACKUP.name
 
 rio = archives['Rio.arc']
 
@@ -253,17 +265,17 @@ print(f'    [{status}] 零破坏性（backup 有而 asset 无）: {sorted(remove
 if removed:
     all_ok = False
 
-# 5.2 cg-conflicts.json 的部署状态应与归档成员一致
+# 5.2 cg-conflicts.json 的部署状态应与独立外挂归档 PChip.arc 一致
 print('\n  同名冲突部署状态:')
+pchip_members = archives.get('PChip.arc', {})
 for conflict in CONFLICTS:
-    members = archives.get(conflict['archive'], {})
     for size, variant in conflict['variants'].items():
         name = (conflict['patch'] + size + '.PNA').upper()
-        present = name in members
+        present = name in pchip_members
         ok = present == variant['deployed']
         status = 'OK' if ok else 'FAIL'
         print(f'    [{status}] {conflict["patch"]}{size} 部署={variant["deployed"]} '
-              f'归档={present} ({conflict["archive"]})')
+              f'归档={present} (PChip.arc)')
         if not ok:
             all_ok = False
 
@@ -309,9 +321,184 @@ else:
     print('  [OK] check_cg_unlock.py 通过')
 
 print('\n' + '=' * 84)
+print('【检查 8】0x35 PlayMovie 影片目标与 10 页画廊/回想旗标完整性')
+print('=' * 84)
+from tool import ws2disasm  # noqa: E402
+_all_0b = set()
+_bad_movies = []
+_empty_skip_bgm = []
+_known_dats = {
+    'ED_B_EN.DAT', 'ED_B_SC.DAT', 'ED_EN.DAT', 'ED_SC.DAT',
+    'EFMOV_02.DAT', 'EFMOV_03.DAT', 'EFMOV_04_LP.DAT', 'EFMOV_05.DAT',
+    'EFMOV_PRAYER.DAT', 'EFMOV_TITLE_EN.DAT', 'OP_EN.DAT', 'OP_SC.DAT',
+    'PV_EN.DAT', 'PV_SC.DAT', 'STARMOV_01.DAT', 'STARMOV_01B.DAT',
+    'STARMOV_02A.DAT', 'STARMOV_03C.DAT', 'STARMOV_05A.DAT',
+    'STARMOV_06.DAT', 'STARMOV_07B.DAT', 'STARMOV_08B.DAT',
+    'STARMOV_09A.DAT', 'STARMOV_15.DAT', 'STARMOV_16.DAT',
+}
+for _nm, (_, _raw) in rio.items():
+    if not _nm.endswith('.WS2'):
+        continue
+    _ins_list = ws2disasm.disassemble(ws2.decode(_raw))
+    for _idx, _ins in enumerate(_ins_list):
+        if _ins.opcode == 0x35:
+            _fn = (_ins.fields.get('file') or '').upper()
+            if _fn and _fn not in _known_dats:
+                _bad_movies.append((_nm, _fn))
+        elif _ins.opcode == 0x0b and len(_ins.operands) >= 2:
+            _all_0b.add(int.from_bytes(_ins.operands[:2], 'little'))
+        elif (_ins.opcode == 0x1c and _ins.fields.get('name') == 'GetMsgSkip'
+              and _idx + 2 < len(_ins_list)
+              and _ins_list[_idx + 1].opcode == 0x01
+              and _ins_list[_idx + 2].opcode == 0x02):
+            _empty_skip_bgm.append((_nm, _ins.offset))
+
+if _bad_movies:
+    print(f'  [FAIL] PlayMovie 缺失影片目标: {_bad_movies}')
+    all_ok = False
+else:
+    print('  [OK] 全库 0x35 PlayMovie 目标均在 Steam 目录存在')
+
+if _empty_skip_bgm:
+    print(f'  [FAIL] 存在空 GetMsgSkip 真分支（快进跳过停 BGM 等）: {len(_empty_skip_bgm)} 处, 示例 {_empty_skip_bgm[:5]}')
+    all_ok = False
+else:
+    print('  [OK] 全库 GetMsgSkip 分支完整（0 处快进跳过 StopBGM）')
+
+_hcg_flags = set(range(1700, 2311))
+_rep_flags = set(range(1090, 1107))
+if len(_hcg_flags & _all_0b) != 611:
+    print(f'  [FAIL] 新增 H-CG 画廊旗标 1700..2310 缺失: {sorted(_hcg_flags - _all_0b)[:20]}')
+    all_ok = False
+else:
+    print('  [OK] 新增 H-CG 画廊旗标 1700..2310 完整: 611/611')
+
+if len(_rep_flags & _all_0b) != 17:
+    print(f'  [FAIL] 17 场景回想旗标 1090..1106 缺失: {sorted(_rep_flags - _all_0b)}')
+    all_ok = False
+else:
+    print('  [OK] 17 场景回想旗标 1090..1106 完整: 17/17')
+
+# 数据驱动校验：按 resource/image-censorship.json 裁定核对画廊缩略图与实机 CG 一致性
+import struct
+from tool import pna  # noqa: E402
+_ic_items = resources.load('image-censorship.json').get('items', [])
+_kept_steam_cgs = [it for it in _ic_items if it.get('kind') == 'event-cg' and it.get('shipped') == 'kept-steam']
+if _kept_steam_cgs and (BACKUP / 'SysGraphic.arc').exists() and (BACKUP / 'Rio.arc').exists():
+    def _cg_ret_map(rio_map):
+        _cur, _out = None, {}
+        for _ins in ws2disasm.disassemble(ws2.decode(rio_map['CG_PAGE.WS2'][1])):
+            if _ins.opcode == 0x01 and _ins.operands[:3] == b'\x82\x69\x00':
+                _cur = int(round(struct.unpack_from('<f', _ins.operands, 3)[0]))
+            elif _ins.opcode == 0x1c and _ins.operands.startswith(b'openCgBrowser\x00') and _cur is not None:
+                _fn = _ins.operands.split(b'\x00')[1].decode('ascii').upper()
+                _out.setdefault(_fn, _cur)
+        return _out
+
+    def _patch_th_idx(ret_no):
+        _pg, _sl = (ret_no - 1) // 12 + 1, (ret_no - 1) % 12 + 1
+        if _pg == 10:
+            return 272 - (_sl - 1), 275 - (_sl - 1)
+        return (_pg - 1) * 30 - (_sl - 1) + 13, (_pg - 1) * 30 - (_sl - 1) + 27
+
+    _b_rio = {n.decode('utf-16-le').upper(): (n.decode('utf-16-le'), d)
+              for n, d in arcbuild.read_raw(BACKUP / 'Rio.arc')}
+    _b_cg = _cg_ret_map(_b_rio)
+    _a_cg = _cg_ret_map(rio)
+    _b_sg = {n.decode('utf-16-le').upper(): d for n, d in arcbuild.read_raw(BACKUP / 'SysGraphic.arc')}
+    _bp = pna.load(_b_sg['SYS_GALLERYCGTH.PNA'])
+    _ap = pna.load(archives['PChip.arc']['SYS_GALLERYCGTH.PNA'][1])
+    # 按哨兵分段恢复 Steam 7 页缩略图分组（倒序：页7在最前）
+    _bgroups, _cur_g = [], []
+    for _i, _e in enumerate(_bp['entries']):
+        if _e[0] != 0:
+            if _cur_g:
+                _bgroups.append(_cur_g)
+                _cur_g = []
+        else:
+            _cur_g.append(_i)
+    if _cur_g:
+        _bgroups.append(_cur_g)
+    _pchip_set = set(archives.get('PChip.arc', {}).keys())
+    _cg_th_ok = True
+    for _it in _kept_steam_cgs:
+        for _m in _it.get('members', []):
+            _mu = _m.upper()
+            if _mu in _pchip_set:
+                print(f'  [FAIL] {_it["id"]} 裁定 kept-steam 但 {_m} 仍在 PChip.arc 中')
+                all_ok = False
+                _cg_th_ok = False
+            if _mu in _a_cg and _mu in _b_cg:
+                _ar, _br = _a_cg[_mu], _b_cg[_mu]
+                _a_on, _a_off = _patch_th_idx(_ar)
+                _b_pg, _b_sl = (_br - 1) // 12 + 1, (_br - 1) % 12 + 1
+                _gi = (7 - _b_pg) * 2
+                _b_on = _bgroups[_gi][len(_bgroups[_gi]) - _b_sl]
+                _b_off = _bgroups[_gi + 1][len(_bgroups[_gi + 1]) - _b_sl]
+                if _ap['images'][_a_on] != _bp['images'][_b_on] or _ap['images'][_a_off] != _bp['images'][_b_off]:
+                    print(f'  [FAIL] {_it["id"]} 画廊预览图（retNo={_ar}）与 Steam 原版 CG 不一致')
+                    all_ok = False
+                    _cg_th_ok = False
+    if _cg_th_ok:
+        print(f'  [OK] kept-steam 裁定项（{[x["id"] for x in _kept_steam_cgs]}）画廊预览图与实机 CG 一致')
+
+print('\n' + '=' * 84)
+print('【检查 9】独立外挂归档（asset/）完整性、Script.arc 路由与鼠标手势修复')
+print('=' * 84)
+_deliverables = [
+    'PChip.arc', 'PGraphic.arc', 'PVoice.arc', 'Script.arc',
+    'Rio.arc', 'zh-CN/Rio.arc', 'zh-CN/SysGraphic.arc',
+]
+for _rel in _deliverables:
+    _p = ASSET / _rel
+    if not _p.exists():
+        print(f'  [FAIL] 缺失交付件: {_p}')
+        all_ok = False
+        continue
+    try:
+        _cnt, _sz, _ = arcbuild.verify(_p)
+        print(f'  [OK] {_rel:22s}: {_cnt:4d} 成员, {_sz:,} B')
+    except Exception as _e:  # noqa: BLE001
+        print(f'  [FAIL] {_rel}: {_e}')
+        all_ok = False
+
+# 校验 Script.arc 包含路由与画廊挂钩，且 GameInfo.lua 保持 Steam 原版未改动
+if (BACKUP / 'Script.arc').exists() and (ASSET / 'Script.arc').exists():
+    _bsc = {n.decode('utf-16-le'): d for n, d in arcbuild.read_raw(BACKUP / 'Script.arc')}
+    _asc = {n.decode('utf-16-le'): d for n, d in arcbuild.read_raw(ASSET / 'Script.arc')}
+    for _req in ('p_arc_routes.lua', 'p_gallery_hook.lua'):
+        if _req not in _asc:
+            print(f'  [FAIL] asset/Script.arc 缺少 {_req}')
+            all_ok = False
+    if _bsc.get('GameInfo.lua') != _asc.get('GameInfo.lua'):
+        print('  [FAIL] GameInfo.lua 被意外改动')
+        all_ok = False
+    else:
+        print('  [OK] Script.arc 路由/画廊挂钩完整且 GameInfo.lua 保持 Steam 原版未改动')
+
+# 校验 zh-CN/SysGraphic.arc 内置鼠标手势修复符合定版 SHA-256（与 Mouse Gesture Fix 项目 PINS.json 一致）
+if (ASSET / 'zh-CN' / 'SysGraphic.arc').exists():
+    import hashlib
+    _asg = {n.decode('utf-16-le').upper(): d for n, d in arcbuild.read_raw(ASSET / 'zh-CN' / 'SysGraphic.arc')}
+    _gesture_pins = {
+        'SYS_C_CONFIG_P7.PNA': 'cb68efad1aea823a54e0ab20e4fd4098655a9fa808382ecd234a2e45c3e7da7d',
+        'SYS_C_ARROW.PNA': '6a32ed1f94a5d102a6d8e3237834bdd57b3710cafe3ce7a20c94e855dc27ac5b',
+    }
+    _mg_ok = True
+    for _mg, _want in _gesture_pins.items():
+        _got = hashlib.sha256(_asg[_mg]).hexdigest() if _mg in _asg else None
+        if _got != _want:
+            print(f'  [FAIL] {_mg} SHA-256 与定版鼠标手势修复不一致: {_got} != {_want}')
+            all_ok = False
+            _mg_ok = False
+    if _mg_ok:
+        print('  [OK] 鼠标手势修复（sys_C_config_P7.pna / Sys_C_Arrow.pna）SHA-256 与定版一致')
+
+print('\n' + '=' * 84)
 print('【最终结论】')
 print('=' * 84)
 if all_ok:
     print('OK 所有检查通过，可以推送')
 else:
     print('FAIL 存在问题，需要修复')
+sys.exit(0 if all_ok else 1)

@@ -534,10 +534,10 @@
   {
    "opcode": "0x35",
    "name": "PlayMovie",
-   "present": true,
+   "present": false,
    "confidence": "high",
-   "policy": "use_orig",
-   "evidence": "影片播放（画面）",
+   "policy": "keep_steam",
+   "evidence": "Steam 版按 getLanguageParam + 0x01 Condition 分支播放 ED_EN.DAT / ED_SC.DAT 等本地化影片，原版 ED.DAT 在 Steam 目录不存在；取原版会破坏分支并导致播不出 ED（YOZORA_ORI_130、YOZORA_KORO_132_EP2）",
    "note": "差异中 6 处",
    "counts": {
     "steam": 72,
